@@ -14,6 +14,7 @@ export const routes: Routes = [
   { path: 'contact', component: ContactComponent },
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
+  { path: 'signup', redirectTo: 'register', pathMatch: 'full' },
   { path: 'payment', component: PaymentComponent },
   { path: '**', redirectTo: '' }
 ];

@@ -87,7 +87,7 @@ export class RegisterComponent {
       this.authService.register(this.registerForm.value).subscribe({
         next: () => this.router.navigate(['/login']),
         error: (err) => {
-          this.error = err.error?.message || 'Registration failed';
+          this.error = err?.message || err?.error?.message || 'Registration failed';
           this.loading = false;
         }
       });

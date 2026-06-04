@@ -81,7 +81,7 @@ export class LoginComponent {
       this.authService.login(this.loginForm.value).subscribe({
         next: () => this.router.navigate(['/']),
         error: (err) => {
-          this.error = err.error?.message || 'Invalid credentials';
+          this.error = err?.message || err?.error?.message || 'Invalid credentials';
           this.loading = false;
         }
       });

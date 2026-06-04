@@ -1,65 +1,123 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
+import { DESTINATIONS, TOUR_PACKAGES, Destination, TourPackage, StoredBooking } from '../data/travel-data';
 
-export interface Destination {
-  id: number;
-  name: string;
-  location: string;
-  type: string;
-  price: number;
-  rating: number;
-  image: string;
-  description: string;
-  tags: string[];
-}
-
-export interface TourPackage {
-  id: number;
-  name: string;
-  destination: string;
-  duration: string;
-  pricePerPerson: number;
-  description: string;
-}
+export type { Destination, TourPackage } from '../data/travel-data';
 
 @Injectable({
   providedIn: 'root'
 })
 export class TourService {
-  private apiUrl = 'http://localhost:3000/api';
+  private readonly destinationsStorageKey = 'wandervista.destinations';
+  private readonly bookingsStorageKey = 'wandervista.bookings';
 
-  // Fallback data for tour packages (since they are static for now)
-  private tourPackages: TourPackage[] = [
-    { id: 1, name: 'Classic Explorer', destination: 'Santorini, Greece', duration: '7 days', pricePerPerson: 1299, description: 'Guided island-hopping with accommodation & meals.' },
-    { id: 2, name: 'Temple Trail', destination: 'Kyoto, Japan', duration: '5 days', pricePerPerson: 989, description: 'Immersive cultural walks through ancient Kyoto.' },
-    { id: 3, name: 'Andean Discovery', destination: 'Machu Picchu, Peru', duration: '8 days', pricePerPerson: 1450, description: 'Expert-guided trek to the Inca citadel.' },
-    { id: 4, name: 'Island Bliss', destination: 'Bali, Indonesia', duration: '6 days', pricePerPerson: 750, description: 'Beaches, temples, and Balinese spa retreats.' },
-    { id: 5, name: 'Wild Patagonia', destination: 'Patagonia, Argentina', duration: '10 days', pricePerPerson: 1800, description: 'Wilderness camping and glacier trekking.' }
-  ];
-
-  constructor(private http: HttpClient) { }
+  constructor() {
+    this.ensureSeedData();
+  }
 
   getDestinations(): Observable<Destination[]> {
-    return this.http.get<Destination[]>(`${this.apiUrl}/destinations`).pipe(
-      catchError(error => {
-        console.error('Error fetching destinations:', error);
-        return of([]); // Return empty array on error
-      })
+    return of(this.readDestinations()).pipe(
+      map(destinations => [...destinations].sort((left, right) => left.id - right.id)),
+      catchError(() => of([...DESTINATIONS]))
     );
   }
 
   getTourPackages(): Observable<TourPackage[]> {
-    return of(this.tourPackages);
+    return of([...TOUR_PACKAGES]);
   }
 
   submitBooking(bookingData: any): Observable<any> {
-    return this.http.post(`${this.apiUrl}/bookings`, bookingData).pipe(
-      catchError(error => {
-        console.error('Error submitting booking:', error);
-        throw error;
-      })
-    );
+    const bookings = this.readBookings();
+    const savedBooking: StoredBooking = {
+      ...bookingData,
+      date: bookingData.date?.toString?.() ?? bookingData.date,
+      createdAt: new Date().toISOString()
+    };
+
+    bookings.unshift(savedBooking);
+    localStorage.setItem(this.bookingsStorageKey, JSON.stringify(bookings));
+    localStorage.setItem('wandervista.pendingPayment', JSON.stringify({
+      amount: bookingData.total,
+      tour: bookingData.tour?.name || 'Tour Package',
+      booking: savedBooking
+    }));
+
+    return of({
+      message: 'Booking stored locally',
+      booking: savedBooking
+    });
+  }
+
+  getStoredBookingSummary(): { amount: number; tour: string } | null {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+
+    const rawSummary = localStorage.getItem('wandervista.pendingPayment');
+    if (!rawSummary) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(rawSummary) as { amount?: number; tour?: string };
+      if (typeof parsed.amount === 'number' && parsed.tour) {
+        return { amount: parsed.amount, tour: parsed.tour };
+      }
+    } catch {
+      return null;
+    }
+
+    return null;
+  }
+
+  private ensureSeedData() {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    if (!localStorage.getItem(this.destinationsStorageKey)) {
+      localStorage.setItem(this.destinationsStorageKey, JSON.stringify(DESTINATIONS));
+    }
+
+    if (!localStorage.getItem(this.bookingsStorageKey)) {
+      localStorage.setItem(this.bookingsStorageKey, JSON.stringify([]));
+    }
+  }
+
+  private readDestinations(): Destination[] {
+    if (typeof window === 'undefined') {
+      return [...DESTINATIONS];
+    }
+
+    const raw = localStorage.getItem(this.destinationsStorageKey);
+    if (!raw) {
+      return [...DESTINATIONS];
+    }
+
+    try {
+      const parsed = JSON.parse(raw) as Destination[];
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : [...DESTINATIONS];
+    } catch {
+      return [...DESTINATIONS];
+    }
+  }
+
+  private readBookings(): StoredBooking[] {
+    if (typeof window === 'undefined') {
+      return [];
+    }
+
+    const raw = localStorage.getItem(this.bookingsStorageKey);
+    if (!raw) {
+      return [];
+    }
+
+    try {
+      const parsed = JSON.parse(raw) as StoredBooking[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   }
 }

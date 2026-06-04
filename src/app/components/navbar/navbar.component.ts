@@ -22,7 +22,7 @@ import { AuthService } from '../../services/auth.service';
           
           <ng-container *ngIf="!(authService.currentUser$ | async); else loggedIn">
             <li><a routerLink="/login" class="nav-auth" (click)="closeMenu()">Login</a></li>
-            <li><a routerLink="/register" class="nav-auth" (click)="closeMenu()">Register</a></li>
+            <li><a routerLink="/signup" class="nav-auth" (click)="closeMenu()">Sign Up</a></li>
           </ng-container>
           
           <ng-template #loggedIn>
